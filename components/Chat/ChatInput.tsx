@@ -6,6 +6,7 @@ import {
   IconSend,
   IconFileText,
   IconPhoto,
+  IconMicrophone,
 } from '@tabler/icons-react';
 import {
   KeyboardEvent,
@@ -67,6 +68,9 @@ export const ChatInput = ({
   const [showFileUpload, setShowFileUpload] = useState(false);
   const [selectedImage, setSelectedImage] = useState<File | null>(null);
   const [showImageUpload, setShowImageUpload] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
+
+  const recognitionRef = useRef<any>(null);
 
   const promptListRef = useRef<HTMLUListElement | null>(null);
 
@@ -79,6 +83,45 @@ export const ChatInput = ({
 
     setContent(value);
     updatePromptListVisibility(value);
+  };
+
+  const handleToggleRecording = () => {
+    if (isRecording) {
+      recognitionRef.current?.stop();
+      setIsRecording(false);
+      return;
+    }
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      toast.error(t('Speech recognition is not supported in this browser.'));
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
+
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results)
+        .map((result) => result[0])
+        .map((result) => result.transcript)
+        .join('');
+      setContent(transcript);
+    };
+
+    recognition.onend = () => {
+      setIsRecording(false);
+    };
+
+    recognition.onerror = (event) => {
+      toast.error(`${t('Speech recognition error')}: ${event.error}`);
+      setIsRecording(false);
+    };
+
+    recognition.start();
+    setIsRecording(true);
+    recognitionRef.current = recognition;
   };
 
 
@@ -360,6 +403,14 @@ export const ChatInput = ({
     };
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (recognitionRef.current) {
+        recognitionRef.current.stop();
+      }
+    };
+  }, []);
+
   return (
     <div className="absolute bottom-0 left-0 w-full border-transparent bg-gradient-to-b from-transparent via-white/90 to-white/90 pt-3 dark:border-white/20 dark:via-[#0e1728]/90 dark:to-[#0e1728]/90 md:pt-2 backdrop-blur-sm">
       <div className="stretch mx-2 mt-4 flex flex-row gap-3 last:mb-2 md:mx-4 md:mt-[52px] md:last:mb-6 lg:mx-auto lg:max-w-3xl">
@@ -443,6 +494,19 @@ export const ChatInput = ({
               <div className="h-4 w-4 animate-spin rounded-full border-t-2 border-gray-600 dark:border-gray-300"></div>
             ) : (
               <IconFileText size={18} stroke={1.5} className="group-hover:scale-110 transition-transform duration-200" />
+            )}
+          </button>
+
+          <button
+            className="absolute right-36 top-3 rounded-xl p-2 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-900 dark:hover:text-gray-100 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed group"
+            onClick={handleToggleRecording}
+            title={t('Record Speech') || 'Record Speech'}
+            disabled={!!isProcessingFile}
+          >
+            {isRecording ? (
+              <IconPlayerStop size={18} stroke={1.5} className="text-red-500 group-hover:scale-110 transition-transform duration-200" />
+            ) : (
+              <IconMicrophone size={18} stroke={1.5} className="group-hover:scale-110 transition-transform duration-200" />
             )}
           </button>
 
